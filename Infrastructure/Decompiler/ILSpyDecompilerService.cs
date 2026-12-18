@@ -139,11 +139,20 @@ public sealed class ILSpyDecompilerService : IDecompilerService
         await entry.Semaphore.WaitAsync(cancellationToken);
         try
         {
-            var type = entry.Decompiler.TypeSystem.MainModule.GetTypeDefinition(new FullTypeName(typeName.FullName));
-            if (type == null)
-                throw new TypeNotFoundException(typeName.FullName, assemblyPath.Value);
+            var type = ResolveType(entry.Decompiler.TypeSystem.MainModule, typeName, assemblyPath);
 
             var code = entry.Decompiler.DecompileTypeAsString(type.FullTypeName);
+
+            // ILSpy hides compiler-generated types (<Module>, <PrivateImplementationDetails>, ...)
+            // and returns no code for them. Say so instead of returning an empty string.
+            if (string.IsNullOrWhiteSpace(code))
+            {
+                code = $"// ILSpy produced no C# code for '{typeName.FullName}'.\n" +
+                       "// This happens for compiler-generated types (names containing '<', such as <Module> or\n" +
+                       "// <PrivateImplementationDetails>): they have no C# source of their own. The code that uses\n" +
+                       "// them shows what they do: decompile that type or method instead.\n";
+            }
+
             return new DecompilationResult(code, typeName.FullName, assemblyPath.FileName);
         }
         catch (TypeNotFoundException) { throw; }
@@ -168,9 +177,7 @@ public sealed class ILSpyDecompilerService : IDecompilerService
         await entry.Semaphore.WaitAsync(cancellationToken);
         try
         {
-            var type = entry.Decompiler.TypeSystem.MainModule.GetTypeDefinition(new FullTypeName(typeName.FullName));
-            if (type == null)
-                throw new TypeNotFoundException(typeName.FullName, assemblyPath.Value);
+            var type = ResolveType(entry.Decompiler.TypeSystem.MainModule, typeName, assemblyPath);
 
             var methods = type.Methods.Where(m => m.Name == methodName).ToList();
             if (!methods.Any())
@@ -210,9 +217,7 @@ public sealed class ILSpyDecompilerService : IDecompilerService
         await entry.Semaphore.WaitAsync(cancellationToken);
         try
         {
-            var type = entry.Decompiler.TypeSystem.MainModule.GetTypeDefinition(new FullTypeName(typeName.FullName));
-            if (type == null)
-                throw new TypeNotFoundException(typeName.FullName, assemblyPath.Value);
+            var type = ResolveType(entry.Decompiler.TypeSystem.MainModule, typeName, assemblyPath);
 
             return MapToTypeInfo(type);
         }
@@ -272,7 +277,7 @@ public sealed class ILSpyDecompilerService : IDecompilerService
             var mainModule = entry.Decompiler.TypeSystem.MainModule;
 
             int totalCount = 0;
-            var publicTypes = new List<TypeSummary>(128);
+            List<TypeSummary> publicTypes = [with(capacity: 128)];
             var namespaceCounts = new Dictionary<string, int>(64);
 
             foreach (var t in mainModule.TypeDefinitions)
@@ -368,7 +373,7 @@ public sealed class ILSpyDecompilerService : IDecompilerService
         try
         {
             var mainModule = entry.Decompiler.TypeSystem.MainModule;
-            var results = new List<MemberSearchResult>(64);
+            List<MemberSearchResult> results = [with(capacity: 64)];
 
             bool searchAll = string.IsNullOrEmpty(memberKind);
             bool searchMethods    = searchAll || memberKind!.Equals("method",   StringComparison.OrdinalIgnoreCase);
@@ -378,19 +383,16 @@ public sealed class ILSpyDecompilerService : IDecompilerService
 
             const int MaxResults = 200;
 
-            foreach (var type in mainModule.TypeDefinitions
+            types: foreach (var type in mainModule.TypeDefinitions
                 .Where(t =>
                     t.ParentModule == mainModule &&
                     t.Accessibility == ICSharpCode.Decompiler.TypeSystem.Accessibility.Public))
             {
-                if (results.Count >= MaxResults) break;
-
                 if (searchMethods)
                 {
                     foreach (var method in type.Methods
                         .Where(m => !m.IsConstructor && m.Name.Contains(searchTerm, StringComparison.OrdinalIgnoreCase)))
                     {
-                        if (results.Count >= MaxResults) break;
                         results.Add(new MemberSearchResult
                         {
                             TypeFullName = type.FullName,
@@ -398,6 +400,7 @@ public sealed class ILSpyDecompilerService : IDecompilerService
                             Kind = MemberKind.Method,
                             Signature = BuildMethodSignature(method)
                         });
+                        if (results.Count >= MaxResults) break types;
                     }
                 }
 
@@ -406,7 +409,6 @@ public sealed class ILSpyDecompilerService : IDecompilerService
                     foreach (var prop in type.Properties
                         .Where(p => p.Name.Contains(searchTerm, StringComparison.OrdinalIgnoreCase)))
                     {
-                        if (results.Count >= MaxResults) break;
                         results.Add(new MemberSearchResult
                         {
                             TypeFullName = type.FullName,
@@ -414,6 +416,7 @@ public sealed class ILSpyDecompilerService : IDecompilerService
                             Kind = MemberKind.Property,
                             Signature = $"{prop.ReturnType.Name} {prop.Name}"
                         });
+                        if (results.Count >= MaxResults) break types;
                     }
                 }
 
@@ -422,7 +425,6 @@ public sealed class ILSpyDecompilerService : IDecompilerService
                     foreach (var field in type.Fields
                         .Where(f => f.Name.Contains(searchTerm, StringComparison.OrdinalIgnoreCase)))
                     {
-                        if (results.Count >= MaxResults) break;
                         results.Add(new MemberSearchResult
                         {
                             TypeFullName = type.FullName,
@@ -430,6 +432,7 @@ public sealed class ILSpyDecompilerService : IDecompilerService
                             Kind = MemberKind.Field,
                             Signature = $"{field.Type.Name} {field.Name}"
                         });
+                        if (results.Count >= MaxResults) break types;
                     }
                 }
 
@@ -438,7 +441,6 @@ public sealed class ILSpyDecompilerService : IDecompilerService
                     foreach (var evt in type.Events
                         .Where(e => e.Name.Contains(searchTerm, StringComparison.OrdinalIgnoreCase)))
                     {
-                        if (results.Count >= MaxResults) break;
                         results.Add(new MemberSearchResult
                         {
                             TypeFullName = type.FullName,
@@ -446,6 +448,7 @@ public sealed class ILSpyDecompilerService : IDecompilerService
                             Kind = MemberKind.Event,
                             Signature = $"event {evt.ReturnType.Name} {evt.Name}"
                         });
+                        if (results.Count >= MaxResults) break types;
                     }
                 }
             }
@@ -461,6 +464,37 @@ public sealed class ILSpyDecompilerService : IDecompilerService
         {
             entry.Semaphore.Release();
         }
+    }
+
+    /// <summary>
+    /// Finds a type by its reflection name (<c>Namespace.Outer`1+Inner</c>, as list_assembly_types
+    /// prints it) or, failing that, by its display name (<c>Namespace.Outer.Inner</c>, as search and
+    /// member output print it) when exactly one type has that display name.
+    /// </summary>
+    private static ITypeDefinition ResolveType(IModule module, TypeName typeName, AssemblyPath assemblyPath)
+    {
+        var name = typeName.FullName;
+
+        ITypeDefinition? type = null;
+        try
+        {
+            type = module.GetTypeDefinition(new FullTypeName(name));
+        }
+        catch (ReflectionNameParseException)
+        {
+            // Not a valid reflection name: fall back to the display-name match below
+        }
+        if (type != null)
+            return type;
+
+        var matches = module.TypeDefinitions.Where(t => t.FullName == name).Take(10).ToList();
+        return matches.Count switch
+        {
+            1 => matches[0],
+            0 => throw new TypeNotFoundException(name, assemblyPath.Value),
+            _ => throw new TypeNotFoundException(name, assemblyPath.Value,
+                $"Several types have this name; use one of: {string.Join(", ", matches.Select(t => t.ReflectionName))}")
+        };
     }
 
     private static string BuildMethodSignature(IMethod method)
@@ -487,6 +521,7 @@ public sealed class ILSpyDecompilerService : IDecompilerService
     private static TypeSummary MapToTypeSummary(ITypeDefinition type) => new()
     {
         FullName = type.FullName,
+        ReflectionName = type.ReflectionName,
         Namespace = type.Namespace,
         ShortName = type.Name,
         Kind = MapTypeKind(type.Kind),

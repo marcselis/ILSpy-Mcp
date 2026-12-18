@@ -3,10 +3,12 @@ using ILSpy.Mcp.Application.Services;
 using ILSpy.Mcp.Application.UseCases;
 using ILSpy.Mcp.Domain.Services;
 using ILSpy.Mcp.Infrastructure.Decompiler;
+using ILSpy.Mcp.Transport.Mcp.Skills;
 using ILSpy.Mcp.Transport.Mcp.Tools;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using ModelContextProtocol.Extensions.Skills;
 
 // Disable watching the working dir, which is often the project dir
 Environment.SetEnvironmentVariable("DOTNET_hostBuilder:reloadConfigOnChange", "false");
@@ -24,9 +26,14 @@ builder.Services.Configure<ILSpyOptions>(
     builder.Configuration.GetSection(ILSpyOptions.SectionName));
 
 // Configure MCP server
-var mcpBuilder = builder.Services.AddMcpServer();
+#pragma warning disable MCPEXP005 // The MCP Skills extension API is experimental in the SDK
+var mcpBuilder = builder.Services.AddMcpServer(options => options.ServerInstructions = ServerSkills.Instructions);
 mcpBuilder.WithStdioServerTransport();
 mcpBuilder.WithToolsFromAssembly();
+
+// Publish the usage guide through the MCP Skills extension (io.modelcontextprotocol/skills)
+mcpBuilder.WithSkillPackages(ServerSkills.CreatePackages());
+#pragma warning restore MCPEXP005
 
 // Register application services
 builder.Services.AddSingleton<ITimeoutService, TimeoutService>();

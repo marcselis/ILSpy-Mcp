@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Xunit;
-using Xunit.Abstractions;
 using ILSpy.Mcp.Application.Configuration;
 using ILSpy.Mcp.Application.Services;
 using ILSpy.Mcp.Application.UseCases;
@@ -68,7 +67,7 @@ public class BottleneckBenchmark
 
         using (var s = _sp.CreateScope())
             await s.ServiceProvider.GetRequiredService<FindTypeHierarchyUseCase>()
-                .ExecuteAsync(_dllPath, "System.String");
+                .ExecuteAsync(_dllPath, "System.String", cancellationToken: TestContext.Current.CancellationToken);
 
         var times = new List<double>();
         for (int i = 0; i < 5; i++)
@@ -88,7 +87,7 @@ public class BottleneckBenchmark
 
         using (var s = _sp.CreateScope())
             await s.ServiceProvider.GetRequiredService<GetTypeMembersUseCase>()
-                .ExecuteAsync(_dllPath, "System.String");
+                .ExecuteAsync(_dllPath, "System.String", cancellationToken: TestContext.Current.CancellationToken);
 
         var times = new List<double>();
         for (int i = 0; i < 5; i++)
@@ -125,7 +124,7 @@ public class BottleneckBenchmark
 
         using (var s = _sp.CreateScope())
             await s.ServiceProvider.GetRequiredService<ListAssemblyTypesUseCase>()
-                .ExecuteAsync(_dllPath, null);
+                .ExecuteAsync(_dllPath, null, cancellationToken: TestContext.Current.CancellationToken);
 
         var sw = Stopwatch.StartNew();
         const int N = 50;
@@ -133,7 +132,7 @@ public class BottleneckBenchmark
         {
             using var scope = _sp.CreateScope();
             await scope.ServiceProvider.GetRequiredService<ListAssemblyTypesUseCase>()
-                .ExecuteAsync(_dllPath, null);
+                .ExecuteAsync(_dllPath, null, cancellationToken: TestContext.Current.CancellationToken);
         }
         sw.Stop();
         _out.WriteLine($"  {N} calls: {sw.Elapsed.TotalMilliseconds:F1} ms total, avg {sw.Elapsed.TotalMilliseconds / N:F2} ms/call");
@@ -146,7 +145,7 @@ public class BottleneckBenchmark
 
         using (var s = _sp.CreateScope())
             await s.ServiceProvider.GetRequiredService<GetTypeMembersUseCase>()
-                .ExecuteAsync(_dllPath, "System.String");
+                .ExecuteAsync(_dllPath, "System.String", cancellationToken: TestContext.Current.CancellationToken);
 
         var sw = Stopwatch.StartNew();
         const int N = 20;
@@ -154,7 +153,7 @@ public class BottleneckBenchmark
         {
             using var scope = _sp.CreateScope();
             await scope.ServiceProvider.GetRequiredService<GetTypeMembersUseCase>()
-                .ExecuteAsync(_dllPath, "System.String");
+                .ExecuteAsync(_dllPath, "System.String", cancellationToken: TestContext.Current.CancellationToken);
         }
         sw.Stop();
         _out.WriteLine($"  {N} calls: {sw.Elapsed.TotalMilliseconds:F1} ms total, avg {sw.Elapsed.TotalMilliseconds / N:F2} ms/call");
@@ -167,7 +166,7 @@ public class BottleneckBenchmark
 
         using (var s = _sp.CreateScope())
             await s.ServiceProvider.GetRequiredService<SearchMembersByNameUseCase>()
-                .ExecuteAsync(_dllPath, "ToString", null);
+                .ExecuteAsync(_dllPath, "ToString", null, cancellationToken: TestContext.Current.CancellationToken);
 
         var times = new List<double>();
         for (int i = 0; i < 3; i++)

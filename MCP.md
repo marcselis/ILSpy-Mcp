@@ -4,7 +4,7 @@ This guide explains how to connect the ILSpy MCP server to various MCP clients.
 
 ## Prerequisites
 
-- .NET 9.0 SDK installed
+- .NET 11.0 SDK installed
 - An MCP-compatible client (Claude Code, Cursor, Claude Desktop)
 
 ## Installation
@@ -112,6 +112,10 @@ Once connected, the following tools will be available:
 - **search_members_by_name**: Search for members by name
 - **find_extension_methods**: Find extension methods for a type
 
+## Usage Skill
+
+The server publishes the `decompile-dotnet` skill through the MCP Skills extension (`io.modelcontextprotocol/skills`). Clients that support the extension (Claude Code, VS Code with GitHub Copilot, and OpenCode behind its `mcp_skills` flag) list it automatically. In Claude Code it appears as `/ilspy-mcp:decompile-dotnet`. Other clients are pointed at `skill://decompile-dotnet/SKILL.md` through the server instructions and can read it as a resource.
+
 ## Usage Example
 
 After configuring, the server is available immediately. You can use tools like:
@@ -128,7 +132,7 @@ decompile_type(
 
 ### Server Not Starting
 
-- Verify .NET 9.0 SDK is installed: `dotnet --version`
+- Verify .NET 11.0 SDK is installed: `dotnet --version`
 - Verify the tool is installed: `dotnet tool list -g | grep ILSpyMcp`
 - Try reinstalling: `dotnet tool uninstall -g ILSpyMcp.Server && dotnet tool install -g ILSpyMcp.Server`
 

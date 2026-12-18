@@ -25,6 +25,12 @@ public sealed record TypeInfo
 public sealed record TypeSummary
 {
     public required string FullName { get; init; }
+
+    /// <summary>
+    /// Unambiguous name that the type lookups accept, e.g. <c>Namespace.Outer`1+Inner</c>.
+    /// Falls back to <see cref="FullName"/> when not set.
+    /// </summary>
+    public string? ReflectionName { get; init; }
     public string? Namespace { get; init; }
     public required string ShortName { get; init; }
     public TypeKind Kind { get; init; }

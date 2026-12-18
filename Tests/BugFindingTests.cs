@@ -223,7 +223,7 @@ public class BugFindingTests : IDisposable
             var typeName = TypeName.Create("System.String");
 
             // 1. Initial call populates cache
-            var result1 = await decompiler.DecompileTypeAsync(assemblyPath, typeName);
+            var result1 = await decompiler.DecompileTypeAsync(assemblyPath, typeName, cancellationToken: TestContext.Current.CancellationToken);
             result1.SourceCode.Should().NotBeNullOrEmpty();
 
             // 2. Overwrite file to simulate rebuild (FileShare.ReadWrite | FileShare.Delete allows this)
@@ -231,7 +231,7 @@ public class BugFindingTests : IDisposable
             File.SetLastWriteTimeUtc(tempDll, DateTime.UtcNow.AddSeconds(10));
 
             // 3. Second call detects write-time change and reloads without file lock error
-            var result2 = await decompiler.DecompileTypeAsync(assemblyPath, typeName);
+            var result2 = await decompiler.DecompileTypeAsync(assemblyPath, typeName, cancellationToken: TestContext.Current.CancellationToken);
             result2.SourceCode.Should().NotBeNullOrEmpty();
         }
         finally
@@ -278,7 +278,7 @@ public class BugFindingTests : IDisposable
         using var scope = _serviceProvider.CreateScope();
         var useCase = scope.ServiceProvider.GetRequiredService<DecompileTypeUseCase>();
 
-        var result = await useCase.ExecuteAsync(_validAssemblyPath, "System.String", query: null);
+        var result = await useCase.ExecuteAsync(_validAssemblyPath, "System.String", query: null, cancellationToken: TestContext.Current.CancellationToken);
 
         result.Should().NotBeNullOrEmpty();
         result.Should().Contain("class String");

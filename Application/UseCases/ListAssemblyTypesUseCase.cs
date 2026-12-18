@@ -54,7 +54,7 @@ public sealed class ListAssemblyTypesUseCase
                     Domain.Models.TypeKind.Delegate  => "delegate",
                     _                                => "unknown"
                 };
-                result.AppendLine($"  {kind,-10} {type.FullName}");
+                result.AppendLine($"  {kind,-10} {type.ReflectionName ?? type.FullName}");
             }
 
             return result.ToString();

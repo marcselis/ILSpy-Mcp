@@ -93,11 +93,13 @@ public class ToolsIntegrationTests : IDisposable
         var listTool = _serviceProvider.GetRequiredService<ListAssemblyTypesTool>();
         var typesList = await listTool.ExecuteAsync(_testAssemblyPath, null, CancellationToken.None);
         
-        // Extract a type name from the list (first non-generic type if possible, skip <Module>)
+        // Extract a type name from the list. Skip compiler-generated types such as <Module> and
+        // <PrivateImplementationDetails> (names containing '<'): ILSpy hides them, so decompiling
+        // one returns empty code. They sort first, so without this filter the test picks one.
         var lines = typesList.Split('\n', StringSplitOptions.RemoveEmptyEntries);
-        var typeLine = lines.FirstOrDefault(l => 
+        var typeLine = lines.FirstOrDefault(l =>
             (l.Contains("class") || l.Contains("struct") || l.Contains("interface")) &&
-            !l.Contains("<Module>"));
+            !l.Contains('<'));
         
         if (typeLine == null)
         {
@@ -136,6 +138,87 @@ public class ToolsIntegrationTests : IDisposable
             // If type is not found or can't be decompiled, that's expected for type forwards
             // The test validates that the tool correctly handles the error and throws appropriate exception
         }
+    }
+
+    [Fact]
+    public async Task DecompileTypeTool_CompilerGeneratedType_ShouldExplainInsteadOfReturningEmpty()
+    {
+        // Arrange: <PrivateImplementationDetails> exists in the assembly, but ILSpy hides it
+        var tool = _serviceProvider.GetRequiredService<DecompileTypeTool>();
+
+        // Act
+        var result = await tool.ExecuteAsync(
+            _testAssemblyPath,
+            "<PrivateImplementationDetails>",
+            query: null,
+            CancellationToken.None);
+
+        // Assert
+        result.Should().Contain("ILSpy produced no C# code for '<PrivateImplementationDetails>'");
+        result.Should().Contain("compiler-generated");
+    }
+
+    [Theory]
+    [InlineData("System.Collections.Generic.Stack`1")]            // reflection name, as list_assembly_types prints it
+    [InlineData("System.Collections.Generic.Stack")]              // display name, without the arity
+    [InlineData("System.Collections.Generic.Stack`1+Enumerator")] // nested type, reflection name
+    [InlineData("System.Collections.Generic.Stack.Enumerator")]   // nested type, display name
+    public async Task GetTypeMembersTool_ShouldResolveReflectionAndDisplayNames(string typeName)
+    {
+        var tool = _serviceProvider.GetRequiredService<GetTypeMembersTool>();
+        var collections = Path.Combine(RuntimeEnvironment.GetRuntimeDirectory(), "System.Collections.dll");
+
+        var result = await tool.ExecuteAsync(collections, typeName, CancellationToken.None);
+
+        result.Should().Contain("Type Members: System.Collections.Generic.Stack");
+    }
+
+    [Fact]
+    public async Task ListAssemblyTypesTool_EveryListedNameShouldResolve()
+    {
+        var listTool = _serviceProvider.GetRequiredService<ListAssemblyTypesTool>();
+        var membersTool = _serviceProvider.GetRequiredService<GetTypeMembersTool>();
+        var collections = Path.Combine(RuntimeEnvironment.GetRuntimeDirectory(), "System.Collections.dll");
+
+        var list = await listTool.ExecuteAsync(collections, null, CancellationToken.None);
+        var names = list.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Where(l => l.StartsWith("  "))
+            .Select(l => l.Trim().Split(' ', 2, StringSplitOptions.RemoveEmptyEntries)[1].Trim())
+            .ToList();
+
+        names.Should().Contain("System.Collections.Generic.Stack`1+Enumerator");
+        foreach (var name in names)
+        {
+            var act = async () => await membersTool.ExecuteAsync(collections, name, CancellationToken.None);
+            await act.Should().NotThrowAsync($"'{name}' is printed by list_assembly_types");
+        }
+    }
+
+    [Fact]
+    public async Task GetTypeMembersTool_AmbiguousDisplayName_ShouldListReflectionNames()
+    {
+        // System.Func`1, System.Func`2, ... all have the display name "System.Func" (there is no non-generic Func)
+        var tool = _serviceProvider.GetRequiredService<GetTypeMembersTool>();
+        var coreLib = typeof(object).Assembly.Location;
+
+        var act = async () => await tool.ExecuteAsync(coreLib, "System.Func", CancellationToken.None);
+
+        var ex = await act.Should().ThrowAsync<ILSpy.Mcp.Transport.Mcp.Errors.McpToolException>();
+        ex.Which.ErrorCode.Should().Be("TYPE_NOT_FOUND");
+        ex.Which.Message.Should().Contain("Several types have this name").And.Contain("System.Func`2");
+    }
+
+    [Fact]
+    public async Task McpToolException_ShouldReachClientWithErrorCode()
+    {
+        // The MCP SDK only sends the message of an McpException to the client; any other
+        // exception becomes a generic "An error occurred invoking ..." message.
+        var tool = _serviceProvider.GetRequiredService<DecompileTypeTool>();
+
+        var act = async () => await tool.ExecuteAsync(_testAssemblyPath, "No.Such.Type", null, CancellationToken.None);
+
+        var ex = await act.Should().ThrowAsync<ModelContextProtocol.McpException>();
+        ex.Which.Message.Should().StartWith("TYPE_NOT_FOUND: Type 'No.Such.Type' not found");
     }
 
     [Fact]

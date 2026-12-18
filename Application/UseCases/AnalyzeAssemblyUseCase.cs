@@ -61,7 +61,7 @@ public sealed class AnalyzeAssemblyUseCase
                 result.AppendLine("Key Public Types:");
                 foreach (var type in assemblyInfo.PublicTypes)
                 {
-                    result.AppendLine($"  {type.Kind} {type.FullName}");
+                    result.AppendLine($"  {type.Kind} {type.ReflectionName ?? type.FullName}");
                 }
             }
 

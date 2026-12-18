@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Xunit;
-using Xunit.Abstractions;
 using ILSpy.Mcp.Application.Configuration;
 using ILSpy.Mcp.Application.Services;
 using ILSpy.Mcp.Application.UseCases;
@@ -104,7 +103,7 @@ public class DecompilerCacheBenchmark
         using (var scope = _sp.CreateScope())
         {
             var uc = scope.ServiceProvider.GetRequiredService<DecompileTypeUseCase>();
-            await uc.ExecuteAsync(_dllPath, "System.String", null);
+            await uc.ExecuteAsync(_dllPath, "System.String", null, cancellationToken: TestContext.Current.CancellationToken);
         }
 
         var sw = Stopwatch.StartNew();

@@ -2,11 +2,11 @@
 
 [![NuGet Version](https://img.shields.io/nuget/v/ILSpyMcp.Server.svg?style=flat-square&color=blue)](https://www.nuget.org/packages/ILSpyMcp.Server)
 [![NuGet Downloads](https://img.shields.io/nuget/dt/ILSpyMcp.Server.svg?style=flat-square&color=blue)](https://www.nuget.org/packages/ILSpyMcp.Server)
-[![Framework](https://img.shields.io/badge/.NET-9.0-512BD4?style=flat-square&logo=dotnet)](https://dotnet.microsoft.com/)
+[![Framework](https://img.shields.io/badge/.NET-11.0-512BD4?style=flat-square&logo=dotnet)](https://dotnet.microsoft.com/)
 [![MCP Protocol](https://img.shields.io/badge/MCP-Standard-0052CC?style=flat-square)](https://modelcontextprotocol.io)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](LICENSE)
 
-A Model Context Protocol (MCP) server built on .NET 9 that provides in-memory .NET assembly decompilation and structural analysis capabilities for AI assistants using [ILSpy (`ICSharpCode.Decompiler`)](https://github.com/icsharpcode/ILSpy).
+A Model Context Protocol (MCP) server built on .NET 11 that provides in-memory .NET assembly decompilation and structural analysis capabilities for AI assistants using [ILSpy (`ICSharpCode.Decompiler`)](https://github.com/icsharpcode/ILSpy).
 
 ---
 
@@ -95,11 +95,33 @@ For best results when analyzing unfamiliar .NET libraries or assemblies, AI assi
 
 ---
 
+## 📘 Built-in Usage Skill
+
+The server publishes a usage guide as an [Agent Skill](https://agentskills.io) through the [MCP Skills extension](https://modelcontextprotocol.io/extensions/skills/overview) (`io.modelcontextprotocol/skills`). The skill, `decompile-dotnet`, tells the agent:
+
+- where to find assemblies, and why to avoid reference assemblies, whose method bodies are empty
+- how to narrow down from types to members before decompiling
+- which type and method names the tools accept
+- what each tool returns, including its limits
+- what each error code means
+
+Clients that support the extension discover it automatically:
+
+| Client | How the skill appears |
+|--------|-----------------------|
+| Claude Code | `/ilspy-mcp:decompile-dotnet` (public beta), with approval per skill version |
+| VS Code with GitHub Copilot | On by default since VS Code 1.147, with consent per server |
+| OpenCode | Experimental, behind the `mcp_skills` flag |
+
+Other clients still get the guide. The server's instructions point the model at `skill://decompile-dotnet/SKILL.md`, which any client that supports MCP resources can read. The source is [Skills/decompile-dotnet/SKILL.md](Skills/decompile-dotnet/SKILL.md).
+
+---
+
 ## 🚀 Quick Start
 
 ### Prerequisites
 
-- **.NET 9.0 SDK** or higher
+- **.NET 11.0 SDK** or higher
 - An MCP-compatible client (Claude Code, Cursor, Antigravity, Claude Desktop, VS Code, etc.)
 
 ---
@@ -137,7 +159,7 @@ You can then run the built DLL directly in your MCP client settings:
   "mcpServers": {
     "ilspy-mcp": {
       "command": "dotnet",
-      "args": ["/path/to/ILSpy-Mcp/bin/Release/net9.0/ILSpy.Mcp.dll"]
+      "args": ["/path/to/ILSpy-Mcp/bin/Release/net11.0/ILSpy.Mcp.dll"]
     }
   }
 }

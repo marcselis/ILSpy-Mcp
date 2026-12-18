@@ -17,15 +17,20 @@ The test suite covers all 8 MCP tools:
 
 ## Running Tests
 
-```bash
-# Run all tests
-dotnet test
+The tests use xUnit v3 on Microsoft.Testing.Platform, which `global.json` at the repo root turns on for `dotnet test`.
 
-# Run with verbose output
-dotnet test --verbosity normal
+```bash
+# Run all tests (from the repo root)
+dotnet test --project Tests/ILSpy.Mcp.Tests.csproj
+
+# Show each test's output
+dotnet test --project Tests/ILSpy.Mcp.Tests.csproj --output detailed
 
 # Run specific test class
-dotnet test --filter "FullyQualifiedName~ToolsIntegrationTests"
+dotnet test --project Tests/ILSpy.Mcp.Tests.csproj --filter-class "*.ToolsIntegrationTests"
+
+# Collect code coverage (Cobertura and JSON reports in TestResults/)
+dotnet test --project Tests/ILSpy.Mcp.Tests.csproj --coverlet
 ```
 
 ## Test Results
